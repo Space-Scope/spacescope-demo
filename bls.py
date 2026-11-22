@@ -4,7 +4,11 @@ from __future__ import annotations
 import hashlib
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+
+import numpy as np
+from astropy.io import fits
 
 ROOT = Path(__file__).resolve().parent
 TARGETS = {"kepler-8": 6922244, "koi-1678": 5527172}
@@ -18,6 +22,14 @@ BJD_ZERO = 2454833
 PERIOD_RANGE_DAYS = (0.75, 8.0)
 DURATIONS_HOURS = (1.5, 2, 3, 4, 6)
 MAX_FITS_BYTES = 2_000_000
+
+
+@dataclass(frozen=True)
+class LightCurve:
+    time_bkjd: np.ndarray
+    flux: np.ndarray
+    flux_error: np.ndarray
+    raw_rows: int
 
 
 def archive_product(kic: int) -> tuple[str, str]:
@@ -51,3 +63,36 @@ def download(kic: int, cache: Path) -> Path:
     finally:
         pending.unlink(missing_ok=True)
     return path
+
+
+def load_fits(path: Path, kic: int) -> LightCurve:
+    if hashlib.sha256(path.read_bytes()).hexdigest() != PRODUCT_HASHES[kic]:
+        raise ValueError(f"{path.name}: bytes differ from the pinned archive copy.")
+    # The archive copies have stale CHECKSUM cards in the extensions.
+    # The pinned SHA-256 above verifies the bytes before reading the metadata.
+    with fits.open(path) as hdus:
+        primary = hdus[0].header
+        identity = tuple(primary[key] for key in ("KEPLERID", "QUARTER", "DATA_REL", "OBSMODE"))
+        if identity != (kic, QUARTER, RELEASE, "long cadence"):
+            raise ValueError(f"{path.name}: unexpected Kepler product metadata {identity}")
+        lightcurve = hdus["LIGHTCURVE"]
+        header = lightcurve.header
+        if (header["BJDREFI"], header["BJDREFF"], header["TIMESYS"], header["TIMEUNIT"]) != (
+            BJD_ZERO, 0.0, "TDB", "d"
+        ):
+            raise ValueError(f"{path.name}: expected BKJD (BJD_TDB − {BJD_ZERO})")
+        table = lightcurve.data
+        time = np.asarray(table["TIME"], dtype=float)
+        flux = np.asarray(table["PDCSAP_FLUX"], dtype=float)
+        error = np.asarray(table["PDCSAP_FLUX_ERR"], dtype=float)
+        good = np.isfinite(time) & np.isfinite(flux) & np.isfinite(error)
+        good &= (error > 0) & (table["SAP_QUALITY"] == 0)
+        raw_rows = len(table)
+
+    time, flux, error = time[good], flux[good], error[good]
+    if len(time) < 100 or np.any(np.diff(time) <= 0):
+        raise ValueError("Expected at least 100 valid samples with strictly increasing times.")
+    scale = np.median(flux)
+    if scale <= 0:
+        raise ValueError("Expected positive median PDCSAP flux.")
+    return LightCurve(time, flux / scale, error / scale, raw_rows)
