@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from astropy.io import fits
+from astropy.timeseries import BoxLeastSquares
 
 ROOT = Path(__file__).resolve().parent
 TARGETS = {"kepler-8": 6922244, "koi-1678": 5527172}
@@ -30,6 +31,17 @@ class LightCurve:
     flux: np.ndarray
     flux_error: np.ndarray
     raw_rows: int
+
+
+@dataclass(frozen=True)
+class Candidate:
+    period_days: float
+    epoch_bkjd: float
+    duration_days: float
+    depth_ppm: float
+    depth_snr: float
+    log_likelihood_gain: float
+    sampled_transits: int
 
 
 def archive_product(kic: int) -> tuple[str, str]:
@@ -96,3 +108,43 @@ def load_fits(path: Path, kic: int) -> LightCurve:
     if scale <= 0:
         raise ValueError("Expected positive median PDCSAP flux.")
     return LightCurve(time, flux / scale, error / scale, raw_rows)
+
+
+def detect(curve: LightCurve):
+    """Fit the same predeclared search grid independently in each arm."""
+    time = curve.time_bkjd - curve.time_bkjd[0]
+    search = BoxLeastSquares(time, curve.flux, curve.flux_error)
+    periodogram = search.autopower(
+        np.array(DURATIONS_HOURS) / 24,
+        objective="likelihood",
+        minimum_period=PERIOD_RANGE_DAYS[0],
+        maximum_period=PERIOD_RANGE_DAYS[1],
+    )
+    best = int(np.nanargmax(periodogram.power))
+    period = float(periodogram.period[best])
+    epoch = float(periodogram.transit_time[best])
+    duration = float(periodogram.duration[best])
+    stats = search.compute_stats(period, duration, epoch)
+    model = search.model(time, period, duration, epoch)
+    candidate = Candidate(
+        period, float(epoch + curve.time_bkjd[0]), duration,
+        float(periodogram.depth[best] * 1e6),
+        float(periodogram.depth_snr[best]),
+        float(periodogram.power[best]),
+        int(np.count_nonzero(stats["per_transit_count"])),
+    )
+    return candidate, periodogram, model
+
+
+def folded_days(time: np.ndarray, period: float, epoch: float) -> np.ndarray:
+    return (time - epoch + period / 2) % period - period / 2
+
+
+def timing_error_minutes(candidate: Candidate, reference: dict, time: np.ndarray) -> float:
+    """Compare only after the search is complete."""
+    expected_period = reference["period_days"]
+    expected_epoch = reference["epoch_bkjd"]
+    midpoint = (time[0] + time[-1]) / 2
+    reference_event = expected_epoch + round((midpoint - expected_epoch) / expected_period) * expected_period
+    offset = float(folded_days(reference_event, candidate.period_days, candidate.epoch_bkjd))
+    return abs(offset) * 1440

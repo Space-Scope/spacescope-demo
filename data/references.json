@@ -1,0 +1,22 @@
+{
+  "6922244": {
+    "koi": "K00010.01",
+    "disposition": "CONFIRMED",
+    "dr25_pipeline_disposition": "CANDIDATE",
+    "period_days": 3.522498429,
+    "epoch_bkjd": 121.1194228,
+    "duration_hours": 3.19843,
+    "depth_ppm": 9145.7,
+    "stellar_eclipse_flag": false
+  },
+  "5527172": {
+    "koi": "K01678.01",
+    "disposition": "FALSE POSITIVE",
+    "dr25_pipeline_disposition": "FALSE POSITIVE",
+    "period_days": 3.183961388,
+    "epoch_bkjd": 132.865355,
+    "duration_hours": 3.7875,
+    "depth_ppm": 39268,
+    "stellar_eclipse_flag": true
+  }
+}
