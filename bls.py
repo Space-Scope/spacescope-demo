@@ -110,6 +110,14 @@ def load_fits(path: Path, kic: int) -> LightCurve:
     return LightCurve(time, flux / scale, error / scale, raw_rows)
 
 
+def add_noise(curve: LightCurve, ppm: int, seed: int) -> LightCurve:
+    """Keep the original demo's white-noise stream for saved experiments."""
+    rng = np.random.default_rng(np.random.SeedSequence(seed).spawn(1)[0])
+    flux = curve.flux + rng.standard_normal(len(curve.flux)) * ppm * 1e-6
+    error = np.hypot(curve.flux_error, ppm * 1e-6)
+    return LightCurve(curve.time_bkjd, flux, error, curve.raw_rows)
+
+
 def detect(curve: LightCurve):
     """Fit the same predeclared search grid independently in each arm."""
     time = curve.time_bkjd - curve.time_bkjd[0]
