@@ -118,6 +118,14 @@ def add_noise(curve: LightCurve, ppm: int, seed: int) -> LightCurve:
     return LightCurve(curve.time_bkjd, flux, error, curve.raw_rows)
 
 
+def remove_gap(curve: LightCurve, center: float, count: int) -> tuple[LightCurve, list[int]]:
+    """Remove the nearest retained samples without shifting timestamps."""
+    keep = np.ones(len(curve.time_bkjd), dtype=bool)
+    keep[np.argsort(abs(curve.time_bkjd - center))[:count]] = False
+    masked = LightCurve(curve.time_bkjd[keep], curve.flux[keep], curve.flux_error[keep], curve.raw_rows)
+    return masked, np.flatnonzero(~keep).tolist()
+
+
 def detect(curve: LightCurve):
     """Fit the same predeclared search grid independently in each arm."""
     time = curve.time_bkjd - curve.time_bkjd[0]
