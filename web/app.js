@@ -30,6 +30,15 @@ function draw(canvas, r, low, high) {
     if (gap) {
         left=center-.55;
         right=center+settings.reference.period_days/2+.55;
+    } else if (power) {
+        [xdata,ydata]=r.spectrum;
+        ydata=ydata.map(value=>Math.log10(1+value));
+        [left,right]=settings.period_days;
+        unit='Trial period (days)';
+    } else if (fold) {
+        left=-6;
+        right=6;
+        unit='Hours from fitted center';
     }
     const x=t=>66+(t-left)/(right-left)*(w-90);
     const y=f=>h-40-(f-low)/(high-low)*(h-55);
@@ -100,6 +109,16 @@ function draw(canvas, r, low, high) {
     };
     if(power) ctx.stroke();
     else ctx.fill();
+    if(fold){
+        const half=r.candidate.duration_days*12;
+        const top=y(Math.max(...r.model)), bottom=y(Math.min(...r.model));
+        ctx.beginPath();
+        ctx.strokeStyle=tone('ink');
+        ctx.lineWidth=2;
+        ctx.moveTo(x(left),top);
+        for(const [t,f] of [[-half,top],[-half,bottom],[half,bottom],[half,top],[right,top]]) ctx.lineTo(x(t),f);
+        ctx.stroke();
+    }
 }
 function legend(r){
     return '<span class="dot" style="--color:'+color(r)+'"></span>'+label(r);
@@ -159,7 +178,7 @@ async function request(path,params){
     return data;
 }
 async function execute(task){
-    const controls=['target'];
+    const controls=['run','target'];
     controls.forEach(id=>el(id).disabled=true);
     try {
         el('status').textContent='Loading…';
@@ -171,8 +190,14 @@ async function execute(task){
         if(settings) el('target').value=settings.target;
     } finally {
         controls.forEach(id=>el(id).disabled=false);
+        el('run').disabled=!preview;
     }
 }
+async function search(target,spec){
+    const data=await request('/run',{target,...spec});
+    return {...data.run,visible:true};
+}
+const original={position:'original',count:0,seed:42};
 async function loadTarget(target){
     const data=await request('/preview',{target});
     const next=sessions.get(target)??[];
@@ -184,6 +209,9 @@ async function loadTarget(target){
     el('target').value=target;
 }
 el('target').onchange=()=>execute(()=>loadTarget(el('target').value));
+el('run').onclick=()=>execute(async()=>{
+    runs=[await search(settings.target,original)];
+});
 for(const button of document.querySelectorAll('[data-view]')) button.onclick=()=>selectView(button.dataset.view);
 window.addEventListener('resize',plots);
 execute(()=>loadTarget(el('target').value));

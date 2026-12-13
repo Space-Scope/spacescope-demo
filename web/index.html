@@ -12,12 +12,15 @@
 <div class="workspace">
 <section class="controls">
 <label>Target · Kepler Q4<select id="target"><option value="kepler-8">Kepler-8</option><option value="koi-1678">KOI-1678</option></select></label>
+<button id="run" disabled>Run BLS</button>
 <small id="status" role="status"></small>
 </section>
 <article>
 <div class="tabs">
 <button data-view="full" aria-pressed="true">Light curve</button>
 <button data-view="gap">Detail</button>
+<button data-view="power" disabled>Periodogram</button>
+<button data-view="fold" disabled>Phase fold</button>
 </div>
 <div id="plots"></div>
 <div class="row"><small id="hint"></small><small id="reference"></small></div>
