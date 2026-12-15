@@ -168,7 +168,27 @@ function selectView(next){
     plots();
 }
 function render(){
-    el('reference').textContent='Catalog P · '+fmt(settings.reference.period_days,6)+' d';
+    const ref=settings.reference;
+    el('comparison').hidden=el('conditions').hidden=!runs.length;
+    el('run').textContent='Run BLS';
+    el('reference').textContent='Catalog P · '+fmt(ref.period_days,6)+' d';
+    el('source').textContent=ref.koi+' · '+ref.disposition.replaceAll('_',' ')+' · Epoch '+ref.epoch_bkjd+' BKJD (BJD TDB − 2454833).';
+    el('results').replaceChildren();
+    for(const r of runs){
+        const c=r.candidate;
+        const row=el('results').insertRow();
+        const cell=row.insertCell();
+        cell.innerHTML='<label><input type="checkbox">'+legend(r)+'</label>';
+        const checkbox=cell.querySelector('input');
+        checkbox.checked=r.visible;
+        checkbox.onchange=()=>{
+            r.visible=checkbox.checked;
+            if(!runs.some(item=>item.visible)) r.visible=checkbox.checked=true;
+            plots();
+        };
+        const delta=100*(c.period_days/ref.period_days-1);
+        for(const v of [fmt(c.period_days,6),fmt(delta,3)+'%',fmt(r.offset),fmt(c.depth_ppm,0),fmt(c.depth_snr,1),r.events,r.inTransit]) row.insertCell().textContent=v;
+    }
     selectView(view);
 }
 async function request(path,params){
@@ -178,7 +198,7 @@ async function request(path,params){
     return data;
 }
 async function execute(task){
-    const controls=['run','target'];
+    const controls=['run','count','target','mode','seed'];
     controls.forEach(id=>el(id).disabled=true);
     try {
         el('status').textContent='Loading…';
@@ -193,6 +213,20 @@ async function execute(task){
         el('run').disabled=!preview;
     }
 }
+function setMode(mode,count,seed=42){
+    const noise=mode==='noise';
+    el('mode').value=mode;
+    el('seedLabel').hidden=!noise;
+    el('seed').value=seed;
+    el('amount').textContent=noise?'Noise σ':'Points per gap';
+    Object.assign(el('count'),noise?{min:1000,max:100000,step:1000}:{min:1,max:20,step:1});
+    el('count').value=count;
+    el('count').oninput();
+}
+el('count').oninput=()=>{
+    el('value').value=number(Number(el('count').value))+(el('mode').value==='noise'?' ppm':'');
+};
+el('mode').onchange=()=>setMode(el('mode').value,el('mode').value==='noise'?15000:10);
 async function search(target,spec){
     const data=await request('/run',{target,...spec});
     return {...data.run,visible:true};
@@ -205,13 +239,37 @@ async function loadTarget(target){
     preview={...data,position:'original',removed:[]};
     settings=data.settings;
     runs=next;
-    view='full';
     el('target').value=target;
+    const last=runs.at(-1);
+    if(last && last.position!=='original'){
+        setMode(last.position==='noise'?'noise':'gap',last.count,last.seed);
+    }else setMode('noise',15000);
+    view=last?.position==='between'?'gap':'full';
 }
 el('target').onchange=()=>execute(()=>loadTarget(el('target').value));
 el('run').onclick=()=>execute(async()=>{
-    runs=[await search(settings.target,original)];
+    el('status').textContent='Searching with BLS…';
+    if(!runs.length){
+        runs=[await search(settings.target,original)];
+        return;
+    }
+    const noise=el('mode').value==='noise';
+    if(noise&&!el('seed').reportValidity()) throw Error('Enter an integer seed from 0 to 4294967295.');
+    const count=Number(el('count').value);
+    const seed=noise?Number(el('seed').value):42;
+    const additions=[];
+    for(const position of noise?['noise']:['transit','between']){
+        additions.push(await search(settings.target,{position,count,seed}));
+    }
+    runs=runs.filter(r=>!additions.some(a=>a.position===r.position&&a.count===r.count&&a.seed===r.seed));
+    runs[0].visible=true;
+    runs.push(...additions);
+    if(!noise) view='gap';
 });
+el('all').onclick=()=>{
+    runs.forEach(r=>r.visible=true);
+    render();
+};
 for(const button of document.querySelectorAll('[data-view]')) button.onclick=()=>selectView(button.dataset.view);
 window.addEventListener('resize',plots);
 execute(()=>loadTarget(el('target').value));

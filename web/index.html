@@ -12,6 +12,12 @@
 <div class="workspace">
 <section class="controls">
 <label>Target · Kepler Q4<select id="target"><option value="kepler-8">Kepler-8</option><option value="koi-1678">KOI-1678</option></select></label>
+<div id="conditions" hidden>
+<label>Condition<select id="mode"><option value="noise">White noise</option><option value="gap">Paired gaps</option></select></label>
+<div class="slider"><label for="count" id="amount">Noise σ</label><output id="value"></output>
+<input type="range" min="1000" max="100000" step="1000" value="15000" id="count"></div>
+<label id="seedLabel">Seed<input type="number" id="seed" value="42" min="0" max="4294967295" required></label>
+</div>
 <button id="run" disabled>Run BLS</button>
 <small id="status" role="status"></small>
 </section>
@@ -26,6 +32,21 @@
 <div class="row"><small id="hint"></small><small id="reference"></small></div>
 </article>
 </div>
+<section id="comparison" hidden>
+<div class="row"><h2>Runs</h2><button id="all">Show all</button></div>
+<div class="scroll"><table>
+<thead><tr><th>Plot</th><th>Period (d)</th><th>ΔP</th><th>Δt (min)</th><th>Depth (ppm)</th><th>S/N</th><th>Events</th><th>In-transit points</th></tr></thead>
+<tbody id="results"></tbody></table></div>
+</section>
+<details class="guide"><summary>Method & sources</summary>
+<p id="source"></p>
+<p>Kepler DR25 · Long cadence · Median-normalized PDCSAP flux. Only finite rows with positive uncertainty and zero quality flags are used.</p>
+<p>Box Least Squares (BLS) fits repeating dips over 0.75–8 days with trial durations of 1.5, 2, 3, 4 and 6 hours. The strongest peak wins. The catalog is only used to locate gaps and check the result.</p>
+<p>Each run starts from the original observations. White noise adds independent Gaussian samples, with σ in parts per million and variance added to the measurement variance. A fixed seed repeats the same noise pattern. Paired gaps remove equal numbers of observations near a transit and halfway to the next.</p>
+<p>ΔP compares each fit with the catalog period. Δt compares the catalog event nearest mid-quarter with the nearest predicted event. Events count catalog windows with at least one sample. In-transit points counts samples inside those windows. S/N describes the fitted dip. A BLS peak alone cannot confirm a planet.</p>
+<a href="https://docs.astropy.org/en/stable/timeseries/bls.html" target="_blank" rel="noopener">Astropy BLS ↗</a> ·
+<a href="https://exoplanetarchive.ipac.caltech.edu/docs/Kepler_KOI_docs.html" target="_blank" rel="noopener">Kepler KOI catalog ↗</a>
+</details>
 </main>
 <script src="/app.js"></script>
 </html>
