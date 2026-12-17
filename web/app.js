@@ -198,7 +198,7 @@ async function request(path,params){
     return data;
 }
 async function execute(task){
-    const controls=['run','count','target','mode','seed'];
+    const controls=['open','save','run','count','target','mode','seed'];
     controls.forEach(id=>el(id).disabled=true);
     try {
         el('status').textContent='Loading…';
@@ -210,6 +210,7 @@ async function execute(task){
         if(settings) el('target').value=settings.target;
     } finally {
         controls.forEach(id=>el(id).disabled=false);
+        el('save').disabled=!runs.length;
         el('run').disabled=!preview;
     }
 }
@@ -232,9 +233,16 @@ async function search(target,spec){
     return {...data.run,visible:true};
 }
 const original={position:'original',count:0,seed:42};
-async function loadTarget(target){
+async function loadTarget(target, saved){
     const data=await request('/preview',{target});
-    const next=sessions.get(target)??[];
+    const next=saved?[]:sessions.get(target)??[];
+    if(saved){
+        const specs=validate(saved,data.settings);
+        for(const spec of specs){
+            el('status').textContent='Replaying '+(next.length+1)+' / '+specs.length+'…';
+            next.push(await search(target,spec));
+        }
+    }
     if(settings) sessions.set(settings.target,runs);
     preview={...data,position:'original',removed:[]};
     settings=data.settings;
@@ -245,6 +253,14 @@ async function loadTarget(target){
         setMode(last.position==='noise'?'noise':'gap',last.count,last.seed);
     }else setMode('noise',15000);
     view=last?.position==='between'?'gap':'full';
+    if(saved?.plot){
+        const {tab,visible}=saved.plot;
+        if(['full','gap','power','fold'].includes(tab)) view=tab;
+        if(Array.isArray(visible) && visible.length===runs.length &&
+            visible.every(flag=>typeof flag==='boolean') && visible.some(Boolean)){
+            runs.forEach((run,index)=>run.visible=visible[index]);
+        }
+    }
 }
 el('target').onchange=()=>execute(()=>loadTarget(el('target').value));
 el('run').onclick=()=>execute(async()=>{
@@ -271,5 +287,44 @@ el('all').onclick=()=>{
     render();
 };
 for(const button of document.querySelectorAll('[data-view]')) button.onclick=()=>selectView(button.dataset.view);
+el('save').onclick=()=>{
+    const results=runs.map(({time,flux,hours,model,spectrum,visible,...summary})=>summary);
+    const plot={tab:view,visible:runs.map(run=>run.visible)};
+    const file=new Blob([JSON.stringify({settings,results,plot},null,2)],{type:'application/json'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(file);
+    link.download=settings.target+'-experiment.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function validate(saved,current){
+    const invalid=new Error('Choose a compatible SpaceScope experiment.');
+    const legacy=saved.settings.experiment==='kepler8-q4-gap-v1';
+    const expected={...current};
+    if(legacy){
+        delete expected.target;
+        expected.experiment='kepler8-q4-gap-v1';
+    }
+    if(JSON.stringify(saved.settings)!==JSON.stringify(expected)) throw invalid;
+    const specs=legacy?[original,...saved.pairs.flatMap(count=>['transit','between'].map(position=>({position,count,seed:42})))]:saved.results;
+    if(!specs.length) throw invalid;
+    return specs.map(({position,count,seed},i)=>{
+        if(!Number.isInteger(seed)||!Number.isInteger(count)||seed<0||seed>4294967295) throw invalid;
+        if(i===0){
+            if(position!=='original'||count!==0) throw invalid;
+        }else if(position==='noise'){
+            if(count<1000||count>100000||count%1000) throw invalid;
+        }else if(!['transit','between'].includes(position)||count<1||count>20) throw invalid;
+        return {position,count,seed};
+    });
+}
+el('open').onclick=()=>el('file').click();
+el('file').onchange=()=>execute(async()=>{
+    const file=el('file').files[0];
+    el('file').value='';
+    if(!file) return;
+    const saved=JSON.parse(await file.text());
+    await loadTarget(saved.settings.target??'kepler-8',saved);
+});
 window.addEventListener('resize',plots);
 execute(()=>loadTarget(el('target').value));
