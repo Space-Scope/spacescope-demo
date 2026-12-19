@@ -1,4 +1,24 @@
 const el = id => document.getElementById(id);
+function applyTheme(dark){
+    document.documentElement.classList.toggle('dark',dark);
+    el('theme').setAttribute('aria-pressed',String(dark));
+    el('theme').textContent=dark?'☀':'☾';
+    el('theme').title=dark?'Switch to light theme':'Switch to dark theme';
+}
+let preferredTheme=matchMedia('(prefers-color-scheme: dark)').matches;
+try {
+    const stored=localStorage.getItem('spacescope-theme');
+    if(stored) preferredTheme=stored==='dark';
+} catch { /* Storage can be disabled. */ }
+applyTheme(preferredTheme);
+el('theme').onclick=()=>{
+    const dark=!document.documentElement.classList.contains('dark');
+    applyTheme(dark);
+    plots();
+    try {
+        localStorage.setItem('spacescope-theme',dark?'dark':'light');
+    } catch { /* Keep the current theme for this page. */ }
+};
 const sessions=new Map();
 let settings, preview, runs = [], view = 'full';
 const palette=getComputedStyle(document.documentElement);

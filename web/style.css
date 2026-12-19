@@ -15,6 +15,22 @@
     --shade:#e0efef;
     --mono:ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
+:root.dark{
+    color-scheme:dark;
+    --paper:#101519;
+    --panel:#161e23;
+    --ink:#edf3f5;
+    --grey:#a0b1ba;
+    --line:#29353c;
+    --blue:#71dcd3;
+    --action:#79e0d4;
+    --on-action:#0b2928;
+    --original:#68dad2;
+    --noise:#fac074;
+    --transit:#ff90a5;
+    --between:#b6a4ff;
+    --shade:#233a40;
+}
 body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 nav,main{width:min(1360px,94%);margin:auto}
 header{border-bottom:1px solid var(--line)}
@@ -73,4 +89,27 @@ td label{color:var(--ink);cursor:pointer}
 details{margin-top:15px;font-size:13px;max-width:100%}
 details p{max-width:75ch}
 summary{cursor:pointer;font-weight:500}
-@media(max-width:980px){.workspace{display:block}.controls{border:none}}
+@media(max-width:980px){
+    main{padding-top:15px}
+    .workspace{display:block}
+    .controls,#conditions:not([hidden]){flex-direction:row;align-items:flex-end;gap:10px;flex-wrap:wrap}
+    .controls{border-right:0;padding:0 0 15px}
+    #conditions{flex:1}
+    .slider{flex:1;min-width:135px}
+    #seed{width:70px}
+    #status{align-self:center;margin-left:auto}
+    .controls:has(#conditions:not([hidden])) #status{width:100%;text-align:right}
+    #run{padding-inline:12px}
+    .tabs{gap:20px}
+}
+@media(max-width:670px){
+    h1{display:none}
+    nav{gap:5px;height:52px}
+    #conditions:not([hidden]){flex:1 0 100%;order:3}
+    #run{margin-left:auto}
+    .controls:has(#conditions:not([hidden])) #status{width:auto;margin-left:0}
+    .tabs{justify-content:space-between;gap:8px}
+    .tabs button{font-size:12px}
+    #plots small{font-size:11px}
+    #plots .row{gap:4px}
+}
