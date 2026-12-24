@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceScope · Candidate vetting</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+.status{font-weight:600}
+.status:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px}
+.pass{color:var(--original)}.review{color:var(--transit)}.insufficient{color:var(--noise)}.unavailable{color:var(--grey)}
+#checks td{white-space:normal;text-align:left;vertical-align:top}
+#checks th{text-align:left}
+#checks small{display:block}
+#summary{padding:14px 0;font-size:15px}
+canvas{height:clamp(170px,25vh,260px);cursor:default}
+</style>
+<header><nav>
+<strong><i></i>SpaceScope</strong><h1>Candidate vetting</h1>
+<button id="theme" aria-label="Dark theme" aria-pressed="false">☾</button>
+<button id="open">Open</button><input id="file" type="file" accept=".json" hidden>
+<button id="save" disabled>Save</button>
+</nav></header>
+<main>
+<div class="workspace">
+<section class="controls">
+<label>Target · Kepler Q4<select id="target"><option value="kepler-8">Kepler-8</option><option value="koi-1678">KOI-1678</option></select></label>
+<label>Detection run<select id="run-select"></select></label>
+<button id="run">Vet candidate</button>
+<small id="status" role="status">Pick a run found by BLS, or open an experiment saved in the Transit lab.</small>
+</section>
+<article>
+<div id="summary">Transit search finds a repeating dip. Vetting asks whether something other than a planet could cause it.</div>
+<div id="output" hidden>
+<div class="scroll"><table id="checks">
+<thead><tr><th>Check</th><th>BLS ephemeris</th><th>Catalog ephemeris</th></tr></thead><tbody></tbody></table></div>
+<div class="tabs" style="margin-top:20px">
+<button data-view="odd_even" aria-pressed="true">Odd / even depths</button>
+<button data-view="secondary">Secondary dip</button>
+<button data-view="fold">Phase fold</button>
+<button data-view="coverage">Coverage</button>
+</div>
+<div id="plots" style="max-height:none"></div>
+<small id="hint"></small>
+</div>
+</article>
+</div>
+<details class="guide"><summary>Method & limits</summary>
+<p>Every run is vetted twice on the same observations, first with the period and epoch from Box Least Squares, then with the catalog values. Duration stays at the BLS value and depth uses one estimator, so any difference comes from the ephemeris.</p>
+<p><b>Odd / even.</b> Eclipsing binaries with two unequal stars alternate deep and shallow dips. Each transit is measured against its own local baseline. A flag needs a difference above 3σ, with σ from the scatter between transits.</p>
+<p><b>Secondary dip.</b> A sliding one-day quadratic, fitted outside the transits, first removes slow brightness changes of the star. ModShift from exovetter slides a transit-shaped box over the folded curve. A flag needs a second dip above 5σ that is also stronger than the largest upward bump. Hot planets can show a real, shallow occultation.</p>
+<p><b>Coverage.</b> Share of ten bins across two transit durations that hold observations. Below 0.8 the result is marked insufficient.</p>
+<p><b>Centroid.</b> Shows whether the dip comes from a neighboring star. It needs target pixel files, which this demo does not load.</p>
+<p>No flag means these checks found no problem at the sensitivity shown. It does not confirm a planet. The catalog disposition is never used by the checks.</p>
+<a href="https://github.com/spacetelescope/exovetter" target="_blank" rel="noopener">exovetter ↗</a>
+</details>
+</main>
+<script src="/vet.js"></script>
+</html>

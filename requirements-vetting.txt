@@ -1,0 +1,5 @@
+-r requirements.txt
+exovetter==0.0.16
+matplotlib==3.11.2
+scipy==1.18.1
+pandas==3.1.2
